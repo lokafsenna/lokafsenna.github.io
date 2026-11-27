@@ -8,4 +8,8 @@
 
  - Neuroengineering: [neuroengineering](https://github.com/antqhack/neuroengineering)
 
+ - Star Defender: [stardefender](StarDefender.html)
+
+ - Chomper: [chomper](Chomper.html)
+
  - Contact: [contact](contact.md)
