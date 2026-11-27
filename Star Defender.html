@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Star Defender</title>
+<style>
+:root{--bg:#f1f3f8;--fg:#14172a;--muted:#5b6078;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0d1a;--fg:#e8ebff;--muted:#8d93b5}}
+:root[data-theme="dark"]{--bg:#0b0d1a;--fg:#e8ebff;--muted:#8d93b5}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;padding:12px;min-height:100vh}
+h1{font-size:1.1rem;margin:4px 0 2px;letter-spacing:.12em;text-transform:uppercase}
+p{margin:0 0 10px;color:var(--muted);font-size:.85rem;text-align:center}
+canvas{width:min(100%,420px);aspect-ratio:2/3;background:#070914;border-radius:14px;touch-action:none;cursor:none;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+</style>
+</head>
+<body>
+<h1>Star Defender</h1>
+<p>Move with mouse, touch or ← → keys. Ship fires automatically.</p>
+<canvas id="c" width="400" height="600"></canvas>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),W=400,H=600;
+let best=0;try{best=+localStorage.getItem('sd-best')||0}catch(e){}
+let st,keys={},tx=null;
+function reset(){st={x:W/2,score:0,lives:3,t:0,bul:[],en:[],par:[],inv:0,over:false,start:st?st.start:false,
+stars:Array.from({length:50},()=>({x:Math.random()*W,y:Math.random()*H,s:.5+Math.random()*2}))}}
+reset();st.start=false;
+function boom(x,y,col){for(let i=0;i<14;i++){const a=Math.random()*6.28,v=1+Math.random()*3;st.par.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:30,col})}}
+function pos(e){const r=cv.getBoundingClientRect();tx=(e.clientX-r.left)/r.width*W}
+cv.addEventListener('pointermove',pos);
+cv.addEventListener('pointerdown',e=>{pos(e);if(!st.start||st.over){reset();st.start=true}});
+addEventListener('keydown',e=>{keys[e.key]=1;if(e.key===' '||e.key==='Enter'){if(!st.start||st.over){reset();st.start=true}}if(e.key.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key]=0);
+function update(){
+st.stars.forEach(s=>{s.y+=s.s*(st.start?1:.4);if(s.y>H){s.y=0;s.x=Math.random()*W}});
+if(!st.start||st.over){return}
+st.t++;
+if(keys.ArrowLeft||keys.a){st.x-=6;tx=null}if(keys.ArrowRight||keys.d){st.x+=6;tx=null}
+if(tx!==null)st.x+=(tx-st.x)*.25;
+st.x=Math.max(18,Math.min(W-18,st.x));
+if(st.t%12===0)st.bul.push({x:st.x,y:H-60});
+const rate=Math.max(18,55-Math.floor(st.t/240)*3);
+if(st.t%rate===0){const big=Math.random()<.2;st.en.push({x:30+Math.random()*(W-60),y:-20,r:big?22:14,hp:big?3:1,v:(big?.9:1.4)+st.t/3000,ph:Math.random()*6,big})}
+st.bul.forEach(b=>b.y-=9);st.bul=st.bul.filter(b=>b.y>-10);
+st.en.forEach(e=>{e.y+=e.v;e.x+=Math.sin(e.y/30+e.ph)*1.2});
+for(const e of st.en){for(const b of st.bul){if(!b.d&&Math.hypot(e.x-b.x,e.y-b.y)<e.r+4){b.d=1;e.hp--;if(e.hp<=0){e.dead=1;st.score+=e.big?30:10;boom(e.x,e.y,e.big?'#ffb347':'#ff6b9d')}}}
+if(!e.dead&&st.inv<=0&&Math.hypot(e.x-st.x,e.y-(H-50))<e.r+12){e.dead=1;st.lives--;st.inv=90;boom(st.x,H-50,'#6ee7ff');if(st.lives<=0){st.over=true;if(st.score>best){best=st.score;try{localStorage.setItem('sd-best',best)}catch(x){}}}}
+if(!e.dead&&e.y>H+20){e.dead=1;st.score=Math.max(0,st.score-5)}}
+st.bul=st.bul.filter(b=>!b.d);st.en=st.en.filter(e=>!e.dead);
+st.par.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.l--});st.par=st.par.filter(p=>p.l>0);
+if(st.inv>0)st.inv--}
+function txt(s,x,y,sz,col,al){ctx.fillStyle=col||'#e8ebff';ctx.font='bold '+sz+'px system-ui,sans-serif';ctx.textAlign=al||'center';ctx.fillText(s,x,y)}
+function draw(){
+ctx.fillStyle='#070914';ctx.fillRect(0,0,W,H);
+ctx.fillStyle='#8d93b5';st.stars.forEach(s=>ctx.fillRect(s.x,s.y,s.s,s.s));
+st.par.forEach(p=>{ctx.globalAlpha=p.l/30;ctx.fillStyle=p.col;ctx.fillRect(p.x,p.y,3,3)});ctx.globalAlpha=1;
+ctx.fillStyle='#6ee7ff';st.bul.forEach(b=>ctx.fillRect(b.x-2,b.y-8,4,12));
+st.en.forEach(e=>{ctx.fillStyle=e.big?'#ffb347':'#ff6b9d';ctx.beginPath();ctx.moveTo(e.x-e.r,e.y-e.r*.6);ctx.lineTo(e.x+e.r,e.y-e.r*.6);ctx.lineTo(e.x,e.y+e.r);ctx.closePath();ctx.fill();ctx.fillStyle='#070914';ctx.fillRect(e.x-4,e.y-e.r*.4,3,3);ctx.fillRect(e.x+2,e.y-e.r*.4,3,3)});
+if(!(st.over)&&(st.inv%10<6)){const y=H-50;ctx.fillStyle='#6ee7ff';ctx.beginPath();ctx.moveTo(st.x,y-20);ctx.lineTo(st.x+16,y+14);ctx.lineTo(st.x,y+6);ctx.lineTo(st.x-16,y+14);ctx.closePath();ctx.fill();ctx.fillStyle='#ff9e3d';ctx.fillRect(st.x-3,y+8,6,4+Math.random()*5)}
+if(st.start){txt('Score '+st.score,14,28,18,null,'left');txt('♥'.repeat(Math.max(0,st.lives)),W-14,28,18,'#ff6b9d','right');txt('Best '+best,14,48,12,'#8d93b5','left')}
+if(!st.start){txt('STAR DEFENDER',W/2,230,34,'#6ee7ff');txt('Tap or press Space to start',W/2,275,16);txt('Best: '+best,W/2,305,14,'#8d93b5')}
+if(st.over){ctx.fillStyle='rgba(7,9,20,.75)';ctx.fillRect(0,0,W,H);txt('GAME OVER',W/2,250,36,'#ff6b9d');txt('Score '+st.score+(st.score>=best&&st.score>0?'  — new best!':''),W/2,290,18);txt('Tap or press Space to retry',W/2,330,15,'#8d93b5')}}
+(function loop(){update();draw();requestAnimationFrame(loop)})();
+</script>
+</body>
+</html>
