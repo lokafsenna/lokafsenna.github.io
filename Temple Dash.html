@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Temple Dash</title>
+<style>
+:root{--bg:#f1f3f8;--fg:#14172a;--muted:#5b6078;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0d1a;--fg:#e8ebff;--muted:#8d93b5}}
+:root[data-theme="dark"]{--bg:#0b0d1a;--fg:#e8ebff;--muted:#8d93b5}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;padding:12px;min-height:100vh}
+h1{font-size:1.1rem;margin:4px 0 2px;letter-spacing:.12em;text-transform:uppercase}
+p{margin:0 0 10px;color:var(--muted);font-size:.85rem;text-align:center}
+canvas{width:min(100%,420px);aspect-ratio:2/3;background:#000;border-radius:14px;touch-action:none;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+</style>
+</head>
+<body>
+<h1>Temple Dash</h1>
+<p>← → switch lanes · ↑ jump · ↓ slide. On touch: swipe.</p>
+<canvas id="c" width="400" height="600"></canvas>
+<script>
+const W=400,H=600,CX=200,HZ=210,BASE=520,LW=100,D0=8,N=34;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const S=d=>1/(1+d/D0),Y=s=>HZ+(BASE-HZ)*s;
+let best=0;try{best=+localStorage.getItem('dash-best')||0}catch(e){}
+let g;
+function newGame(m){g={mode:m||'title',t:0,dist:0,coins:0,speed:.5,lane:1,px:1,jy:0,vy:0,slide:0,stumble:0,inv:0,objs:[],spawnD:6}}
+newGame();
+const left=()=>g.lane=Math.max(0,g.lane-1),right=()=>g.lane=Math.min(2,g.lane+1);
+const jump=()=>{if(g.jy===0){g.vy=11.5;g.slide=0}},slide=()=>{if(g.jy>0)g.vy=-12;else g.slide=40};
+function go(){newGame('play')}
+function die(){g.mode='over';const m=Math.floor(g.dist/1.5);if(m>best){best=m;try{localStorage.setItem('dash-best',best)}catch(e){}}}
+function hurt(){if(g.inv>0)return;if(g.stumble>0){die();return}g.stumble=330;g.inv=50;g.speed*=.6}
+function spawn(){
+const r=Math.random(),L=[0,1,2],pick=n=>L.slice().sort(()=>Math.random()-.5).slice(0,n);
+const t=r<.35?'barrier':r<.62?'beam':r<.85?'gap':'coin';
+if(t!=='coin'){const n=t==='beam'&&Math.random()<.3?3:1+(Math.random()<.4?1:0);pick(n).forEach(l=>g.objs.push({t,lane:l,d:64}))}
+if(t==='coin'||Math.random()<.6){const cl=Math.random()*3|0,b=t==='coin'?64:70;for(let i=0;i<(t==='coin'?7:5);i++)g.objs.push({t:'coin',lane:cl,d:b+i*1.6})}
+g.spawnD=11+Math.random()*6}
+function upd(){
+g.t++;
+if(g.mode==='title'){g.dist+=.3;return}
+if(g.mode!=='play')return;
+g.speed+=(Math.min(1.25,.5+g.dist/5000)-g.speed)*.02;
+g.dist+=g.speed;g.px+=(g.lane-g.px)*.25;
+if(g.jy>0||g.vy>0){g.jy+=g.vy;g.vy-=.55;if(g.jy<=0){g.jy=0;g.vy=0}}
+if(g.slide>0)g.slide--;if(g.stumble>0)g.stumble--;if(g.inv>0)g.inv--;
+if((g.spawnD-=g.speed)<=0)spawn();
+for(const o of g.objs){o.d-=g.speed;
+const near=Math.abs(g.px-o.lane)<.6;
+if(o.t==='coin'){if(!o.x&&near&&Math.abs(o.d)<.7&&g.jy<80){o.x=1;g.coins++}}
+else if(!o.h&&near){
+if(o.t==='barrier'&&Math.abs(o.d)<.5&&g.jy<40){o.h=1;hurt()}
+if(o.t==='beam'&&Math.abs(o.d)<.5&&g.slide<=0&&g.jy<55){o.h=1;hurt()}
+if(o.t==='gap'&&o.d<.3&&o.d>-1.5&&g.jy<3){o.h=1;hurt()}}
+if(g.mode!=='play')return}
+g.objs=g.objs.filter(o=>o.d>-4&&!o.x)}
+function quad(a,b,c,d){ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c[0],c[1]);ctx.lineTo(d[0],d[1]);ctx.closePath();ctx.fill()}
+function obj(o){
+const s=S(o.d),y=Y(s),x=CX+(o.lane-1)*LW*s;
+if(o.t==='coin'){ctx.fillStyle='#ffcf33';ctx.beginPath();ctx.ellipse(x,y-26*s,9*s*Math.abs(Math.cos(g.t*.08+o.d)*.6+.4),10*s,0,0,7);ctx.fill();ctx.strokeStyle='#b8860b';ctx.lineWidth=Math.max(1,s*2);ctx.stroke()}
+else if(o.t==='barrier'){ctx.fillStyle='#6f6a5f';ctx.fillRect(x-42*s,y-45*s,84*s,45*s);ctx.fillStyle='#9a9484';ctx.fillRect(x-42*s,y-45*s,84*s,9*s);ctx.fillStyle='#4e4a42';ctx.fillRect(x-42*s,y-6*s,84*s,6*s)}
+else if(o.t==='beam'){ctx.fillStyle='#5a3d22';ctx.fillRect(x-46*s,y-62*s,8*s,62*s);ctx.fillRect(x+38*s,y-62*s,8*s,62*s);ctx.fillStyle='#8a5a2b';ctx.fillRect(x-48*s,y-62*s,96*s,22*s);ctx.fillStyle='#b9803f';ctx.fillRect(x-48*s,y-62*s,96*s,5*s)}
+else{const s2=S(o.d+1.6),y2=Y(s2);ctx.fillStyle='#120a05';quad([x-46*s,y],[x+46*s,y],[x+46*s2,y2],[x-46*s2,y2]);ctx.fillStyle='#8a6a3f';ctx.fillRect(x-46*s,y-2*s,92*s,3*s)}}
+function player(){
+const x=CX+(g.px-1)*LW,y=BASE-g.jy;
+ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(x,BASE+2,28*(1-g.jy/300),8,0,0,7);ctx.fill();
+if(g.inv>0&&(g.t>>2&1))return;
+const b=g.jy>0?0:Math.sin(g.t*.5)*7;
+if(g.slide>0){ctx.fillStyle='#3a4a8a';ctx.fillRect(x+4,y-14,32,14);ctx.fillStyle='#e8a13a';ctx.fillRect(x-26,y-26,32,22);ctx.fillStyle='#f1c9a0';ctx.beginPath();ctx.arc(x-34,y-16,9,0,7);ctx.fill();ctx.fillStyle='#6b4423';ctx.fillRect(x-44,y-28,18,6)}
+else{ctx.fillStyle='#3a4a8a';ctx.fillRect(x-11,y-38,10,38-Math.max(0,-b));ctx.fillRect(x+1,y-38,10,38-Math.max(0,b));
+ctx.fillStyle='#e8a13a';ctx.fillRect(x-15,y-76,30,40);ctx.fillStyle='#c27d22';ctx.fillRect(x-15,y-50,30,5);
+ctx.fillStyle='#f1c9a0';ctx.beginPath();ctx.arc(x,y-86,11,0,7);ctx.fill();
+ctx.fillStyle='#6b4423';ctx.fillRect(x-14,y-98,28,7);ctx.fillRect(x-9,y-106,18,9)}}
+function txt(s,x,y,sz,col,al){ctx.fillStyle=col;ctx.font='bold '+sz+'px system-ui,sans-serif';ctx.textAlign=al||'center';ctx.fillText(s,x,y)}
+function draw(){
+const gr=ctx.createLinearGradient(0,0,0,HZ);gr.addColorStop(0,'#2b2f5e');gr.addColorStop(1,'#f0a050');
+ctx.fillStyle=gr;ctx.fillRect(0,0,W,HZ);ctx.fillStyle='#16301c';ctx.fillRect(0,HZ,W,H-HZ);
+const u=g.dist%2,f=Math.floor(g.dist/2);
+for(let k=N;k>=-2;k--){
+const d0=k*2-u,d1=d0+2,s0=S(d0),s1=S(d1),y0=Y(s0),y1=Y(s1),a=(k+f)&1;
+ctx.fillStyle=a?'#b8925c':'#a8834f';quad([CX-150*s0,y0],[CX+150*s0,y0],[CX+150*s1,y1],[CX-150*s1,y1]);
+ctx.fillStyle=a?'#55503f':'#4a463a';
+quad([CX-150*s0,y0],[CX-150*s1,y1],[CX-150*s1,y1-130*s1],[CX-150*s0,y0-130*s0]);
+quad([CX+150*s0,y0],[CX+150*s1,y1],[CX+150*s1,y1-130*s1],[CX+150*s0,y0-130*s0]);
+if(!a){ctx.fillStyle='#1f5a2c';for(const sg of[-1,1]){ctx.beginPath();ctx.arc(CX+sg*185*s0,y0-150*s0,55*s0,0,7);ctx.fill()}}}
+const vis=g.objs.slice().sort((p,q)=>q.d-p.d);
+vis.filter(o=>o.d>0).forEach(obj);
+if(g.mode!=='title')player();
+vis.filter(o=>o.d<=0).forEach(obj);
+if(g.stumble>0){ctx.fillStyle='rgba(150,0,0,'+(.18+.1*Math.sin(g.t*.3))+')';ctx.fillRect(0,H-110,W,110);
+ctx.fillStyle='#1a0000';for(const ex of[160,240]){ctx.beginPath();ctx.arc(ex,H-28,22,0,7);ctx.fill();ctx.fillStyle='#ff3030';ctx.beginPath();ctx.arc(ex,H-32,5,0,7);ctx.fill();ctx.fillStyle='#1a0000'}
+txt('Another hit and they catch you!',CX,H-70,13,'#ffd0d0')}
+if(g.mode!=='title'){txt(Math.floor(g.dist/1.5)+'m',14,36,28,'#fff','left');txt('● '+g.coins,W-14,34,20,'#ffcf33','right');txt('Best '+best+'m',14,56,12,'#e8e0d0','left')}
+if(g.mode==='title'){ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,170,W,200);txt('TEMPLE DASH',CX,245,38,'#ffcf33');txt('Tap or press Space to run',CX,285,16,'#fff');txt('Best: '+best+'m',CX,315,13,'#d8d0c0');txt('Jump barriers, slide under beams, leap gaps',CX,345,12,'#d8d0c0')}
+if(g.mode==='over'){ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(0,170,W,220);txt('CAUGHT!',CX,240,38,'#ff5a4a');
+const m=Math.floor(g.dist/1.5);txt(m+'m  ·  '+g.coins+' coins',CX,282,20,'#fff');txt(m>=best&&m>0?'New best!':'Best: '+best+'m',CX,310,14,'#ffcf33');txt('Tap or press Space to retry',CX,350,14,'#d8d0c0')}}
+const KM={ArrowLeft:left,a:left,ArrowRight:right,d:right,ArrowUp:jump,w:jump,ArrowDown:slide,s:slide};
+addEventListener('keydown',e=>{const k=e.key,idle=g.mode==='title'||g.mode==='over';
+if(k===' '||k==='Enter'){e.preventDefault();idle?go():jump();return}
+if(KM[k]){e.preventDefault();if(g.mode==='play')KM[k]()}});
+let sx=0,sy=0;
+cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;if(g.mode!=='play')go()});
+cv.addEventListener('pointerup',e=>{if(g.mode!=='play')return;const dx=e.clientX-sx,dy=e.clientY-sy;
+if(Math.max(Math.abs(dx),Math.abs(dy))<20)jump();
+else if(Math.abs(dx)>Math.abs(dy))dx<0?left():right();else dy<0?jump():slide()});
+let last=0,acc=0;
+function frame(ts){acc+=Math.min(50,ts-last);last=ts;while(acc>=16.67){upd();acc-=16.67}draw();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
