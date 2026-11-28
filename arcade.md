@@ -5,6 +5,8 @@
 
  - Chomper: [chomper](Chomper.html)
 
+ - Five Card Draw: [fivecarddraw](FiveCardDraw.html)
+
  - Grimhold: [grimhold](Grimhold.html)
 
  - HeadsUp Holdem: [headsupholdem](HeadsUpHoldem.html)
