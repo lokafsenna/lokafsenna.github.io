@@ -1,6 +1,5 @@
 ### Arcade
 
-
  - Blockfall: [blockfall](Blockfall.html)
 
  - Chomper: [chomper](Chomper.html)
@@ -13,6 +12,8 @@
 
  - Neon Outlaw: [neonoutlaw](NeonOutlaw.html)
  
+ - Number Sprint: [numbersprint](numbersprint.html)
+
  - Star Defender: [stardefender](StarDefender.html)
 
  - Simon: [simon](Simon.html)
