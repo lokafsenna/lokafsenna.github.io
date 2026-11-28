@@ -1,17 +1,10 @@
 # Personal
 
-# We make portraits 
-![Portrait](portrait.png)
- 
-# We make music
-![Album](album.png)
+ - Garden: [garden](garden.md)
+   
+ - SoundCloud: [lokafsenna](https://www.soundcloud.com/lokafsenna/)
 
-# We make plans to party 😎
-###### We help people learn to enjoy themselves
-
-# Contact
- - Email: lokafsenna@gmail.com
- - Soundcloud: [lokafsenna](https://www.soundcloud.com/lokafsenna/)
+ - Neuroengineering: [neuroengineering](https://github.com/antqhack/neuroengineering)
 
 *Plans. Love. Silence.*
 [back to home](index.md)
