@@ -7,6 +7,8 @@
 
  - Grimhold: [grimhold](Grimhold.html)
 
+ - HeadsUp Holdem: [headsupholdem](HeadsUpHoldem.html)
+
  - Neon Outlaw: [neonoutlaw](NeonOutlaw.html)
  
  - Star Defender: [stardefender](StarDefender.html)
