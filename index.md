@@ -8,6 +8,8 @@
  - Blockfall: [blockfall](Blockfall.html)
 
  - Chomper: [chomper](Chomper.html)
+
+ - Grimhold: [grimhold](Grimhold.html)
  
  - Star Defender: [stardefender](StarDefender.html)
 
