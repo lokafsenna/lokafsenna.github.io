@@ -4,7 +4,7 @@
 
 ###### Arcade
 
- - Arcade: [login](login.html)
+ - Arcade: [login](arcade.md)
 
 
 ###### Personal
