@@ -8,7 +8,7 @@
    
  - Lessons: [lessons](lessons.md)
 
- - Radio: [radio](nightshiftfm.md) 
+ - Radio: [radio](nightshiftfm.html) 
 
 
 ###### Personal
