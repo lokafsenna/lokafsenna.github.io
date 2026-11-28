@@ -10,10 +10,12 @@
  - Chomper: [chomper](Chomper.html)
 
  - Grimhold: [grimhold](Grimhold.html)
+
+ - Neon Outlaw: [neonoutlaw](NeonOutlaw.html)
  
  - Star Defender: [stardefender](StarDefender.html)
 
- - TempleDash: [templedash](TempleDash.html)
+ - Temple Dash: [templedash](TempleDash.html)
 
 
 ###### Personal
