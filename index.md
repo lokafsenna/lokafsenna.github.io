@@ -5,6 +5,8 @@
 ###### Arcade
 
  - Arcade: [arcade](arcade.md)
+   
+ - Lessons: [lessons](lessons.md)
 
 
 ###### Personal
