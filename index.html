@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--fg:#151a2d;--muted:#667089;--line:#d9deea;--accent:#4f46e5;--accent-fg:#fff;--err:#c62828;--errbg:#fdecec;--note:#fff7e0;--notefg:#7a5b00}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1120;--card:#171b30;--fg:#e9ecfb;--muted:#9aa2bf;--line:#2a3050;--accent:#7c83ff;--accent-fg:#0e1120;--err:#ff8a8a;--errbg:#3a1d24;--note:#35290a;--notefg:#f3d27a}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.card{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:32px 28px;box-shadow:0 10px 40px rgba(0,0,0,.08)}
+h1{margin:0 0 4px;font-size:1.5rem}
+.sub{margin:0 0 22px;color:var(--muted);font-size:.95rem}
+label{display:block;font-size:.85rem;font-weight:600;margin:14px 0 6px}
+.field{position:relative}
+input[type=email],input[type=password],input[type=text]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--fg);font-size:1rem}
+input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+.toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--muted);font-size:.8rem;cursor:pointer;padding:6px}
+.row{display:flex;justify-content:space-between;align-items:center;margin:14px 0 18px;font-size:.85rem}
+.row label{margin:0;font-weight:400;display:flex;gap:6px;align-items:center}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+button.go{width:100%;padding:13px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-fg);font-size:1rem;font-weight:600;cursor:pointer}
+button.go:disabled{opacity:.6;cursor:wait}
+.msg{display:none;margin-bottom:14px;padding:10px 12px;border-radius:8px;background:var(--errbg);color:var(--err);font-size:.9rem}
+.demo{margin-top:18px;padding:10px 12px;border-radius:8px;background:var(--note);color:var(--notefg);font-size:.8rem;display:none}
+.foot{margin-top:18px;text-align:center;font-size:.85rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Welcome back</h1>
+  <p class="sub">Sign in to your account</p>
+
+  <div id="err" class="msg" role="alert"></div>
+
+  <form id="f" novalidate>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" placeholder="you@example.com" required>
+
+    <label for="pw">Password</label>
+    <div class="field">
+      <input id="pw" type="password" autocomplete="current-password" placeholder="••••••••" required>
+      <button type="button" class="toggle" id="tg" aria-label="Show password">Show</button>
+    </div>
+
+    <div class="row">
+      <label><input type="checkbox" id="rem"> Remember my email</label>
+      <a href="#" id="forgot">Forgot password?</a>
+    </div>
+
+    <button class="go" id="btn" type="submit">Sign in</button>
+  </form>
+
+  <div id="demo" class="demo">Demo mode: no backend is connected, so any email and password will "work". See the CONFIG section in this file.</div>
+  <p class="foot">No account? <a href="#" id="signup">Create one</a></p>
+</main>
+
+<script>
+/* ===== CONFIG =====
+   GitHub Pages is static hosting, so it cannot check passwords by itself.
+   Point AUTH_ENDPOINT at a real auth service (your API, Firebase/Supabase/Auth0 proxy, etc.).
+   It should accept POST {email, password} as JSON and return 200 on success, 401 on failure.
+   Leave it empty to run in demo mode. */
+const AUTH_ENDPOINT = "";
+const REDIRECT_URL  = "dashboard.html";   // where to go after login
+const FORGOT_URL    = "#";                // your password reset page
+const SIGNUP_URL    = "#";                // your sign-up page
+/* =================== */
+
+const $ = id => document.getElementById(id);
+const err = $("err"), btn = $("btn"), pw = $("pw"), email = $("email");
+
+$("forgot").href = FORGOT_URL;
+$("signup").href = SIGNUP_URL;
+if (!AUTH_ENDPOINT) $("demo").style.display = "block";
+
+try { const saved = localStorage.getItem("login-email"); if (saved) { email.value = saved; $("rem").checked = true; } } catch (e) {}
+
+$("tg").addEventListener("click", () => {
+  const show = pw.type === "password";
+  pw.type = show ? "text" : "password";
+  $("tg").textContent = show ? "Hide" : "Show";
+  $("tg").setAttribute("aria-label", show ? "Hide password" : "Show password");
+});
+
+function showError(m) { err.textContent = m; err.style.display = "block"; }
+
+$("f").addEventListener("submit", async e => {
+  e.preventDefault();
+  err.style.display = "none";
+  const em = email.value.trim(), p = pw.value;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return showError("Please enter a valid email address.");
+  if (p.length < 6) return showError("Password must be at least 6 characters.");
+
+  btn.disabled = true; btn.textContent = "Signing in…";
+  try {
+    if (AUTH_ENDPOINT) {
+      const res = await fetch(AUTH_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email: em, password: p })
+      });
+      if (res.status === 401 || res.status === 403) throw new Error("Incorrect email or password.");
+      if (!res.ok) throw new Error("Something went wrong. Please try again.");
+    } else {
+      await new Promise(r => setTimeout(r, 700));
+    }
+    try { $("rem").checked ? localStorage.setItem("login-email", em) : localStorage.removeItem("login-email"); } catch (x) {}
+    window.location.href = REDIRECT_URL;
+  } catch (x) {
+    showError(x.message || "Could not reach the server.");
+    btn.disabled = false; btn.textContent = "Sign in";
+  }
+});
+</script>
+</body>
+</html>
