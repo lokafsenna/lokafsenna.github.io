@@ -15,4 +15,6 @@
  
  - Star Defender: [stardefender](StarDefender.html)
 
+ - Simon: [simon](Simon.html)
+
  - Temple Dash: [templedash](TempleDash.html)
