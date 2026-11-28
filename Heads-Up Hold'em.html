@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Heads-Up Hold'em</title>
+<style>
+:root{--bg:#0f4d2e;--panel:rgba(0,0,0,.28);--fg:#fff;--muted:#bfe0cb;--gold:#ffd24a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a2e1c}}
+:root[data-theme="dark"]{--bg:#0a2e1c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center;padding:12px}
+#app{width:100%;max-width:560px;display:flex;flex-direction:column;gap:10px}
+.bar{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted)}
+.seat{background:var(--panel);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:12px;min-height:96px}
+.seat.turn{outline:2px solid var(--gold)}
+.info{flex:1;min-width:0}.nm{font-weight:700}.stk{color:var(--gold);font-size:1.1rem;font-weight:700}
+.bet{font-size:.8rem;color:var(--muted)}
+.dl{display:inline-block;background:#fff;color:#000;border-radius:50%;width:18px;height:18px;text-align:center;font-size:.7rem;line-height:18px;font-weight:800;margin-left:6px}
+.cards{display:flex;gap:6px}
+.pc{width:50px;height:72px;border-radius:7px;background:#fff;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,.4);line-height:1}
+.pc b{font-size:1.25rem}.pc i{font-style:normal;font-size:1.4rem}
+.pc.r{color:#d32f2f}
+.pc.back{background:repeating-linear-gradient(45deg,#1a237e,#1a237e 4px,#283593 4px,#283593 8px);border:2px solid #fff}
+.pc.empty{background:rgba(255,255,255,.08);box-shadow:none;border:1px dashed #fff4}
+.board{background:var(--panel);border-radius:14px;padding:12px;text-align:center}
+.board .cards{justify-content:center;margin-bottom:8px}
+.pot{color:var(--gold);font-weight:700}
+.msg{text-align:center;min-height:2.6em;font-size:.95rem}
+.act{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{flex:1;min-width:90px;background:#fff;color:#0f4d2e;border:0;border-radius:10px;padding:13px 10px;font-size:1rem;font-weight:700;cursor:pointer;font-family:inherit}
+.btn.f{background:#c62828;color:#fff}.btn.alt{background:var(--panel);color:#fff;border:1px solid #fff6}.btn.q{padding:8px;font-size:.8rem;background:var(--panel);color:#fff}
+input[type=range]{width:100%}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;z-index:5}
+.ov h2{margin:0;font-size:1.8rem}.ov p{margin:0;color:var(--muted);max-width:420px}
+.ov .btn{flex:none;min-width:240px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const SB=10,BB=20,START=1000,SU='♠♥♦♣',RN={11:'J',12:'Q',13:'K',14:'A'};
+const HN=['High card','a Pair','Two pair','Three of a kind','a Straight','a Flush','a Full house','Four of a kind','a Straight flush'];
+let g={mode:null,raise:0};
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const mkDeck=()=>{const d=[];for(let s=0;s<4;s++)for(let r=2;r<=14;r++)d.push({r,s});return d};
+function ev5(c){const r=c.map(x=>x.r).sort((a,b)=>b-a),fl=c.every(x=>x.s===c[0].s),cnt={};
+r.forEach(x=>cnt[x]=(cnt[x]||0)+1);
+const gr=Object.keys(cnt).map(Number).sort((a,b)=>cnt[b]-cnt[a]||b-a);
+let st=0;if(new Set(r).size===5){if(r[0]-r[4]===4)st=r[0];else if(r[0]===14&&r[1]===5)st=5}
+const m=cnt[gr[0]],m2=cnt[gr[1]];let cat,tb;
+if(st&&fl){cat=8;tb=[st]}else if(m===4){cat=7;tb=gr}else if(m===3&&m2===2){cat=6;tb=gr}else if(fl){cat=5;tb=r}else if(st){cat=4;tb=[st]}else if(m===3){cat=3;tb=gr}else if(m===2&&m2===2){cat=2;tb=gr}else if(m===2){cat=1;tb=gr}else{cat=0;tb=r}
+let s=cat;for(let i=0;i<5;i++)s=s*15+(tb[i]||0);return s}
+function best(c){let b=0;for(let i=0;i<c.length;i++)for(let j=i+1;j<c.length;j++){const s=ev5(c.filter((_,k)=>k!==i&&k!==j));if(s>b)b=s}return b}
+const cat=s=>Math.floor(s/15**5);
+function equity(p,n=140){const known=[...g.hands[p],...g.board],unk=mkDeck().filter(c=>!known.some(k=>k.r===c.r&&k.s===c.s));
+const need=2+5-g.board.length;let w=0;
+for(let t=0;t<n;t++){for(let i=0;i<need;i++){const j=i+(Math.random()*(unk.length-i)|0);[unk[i],unk[j]]=[unk[j],unk[i]]}
+const opp=unk.slice(0,2),bd=g.board.concat(unk.slice(2,need)),a=best([...g.hands[p],...bd]),b=best([...opp,...bd]);w+=a>b?1:a===b?.5:0}
+return w/n}
+const who=p=>g.mode==='cpu'?(p?'CPU':'You'):'Player '+(p+1);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function newMatch(){g.stacks=[START,START];g.dealer=Math.random()<.5?0:1;g.hn=0;g.matchOver=false;deal()}
+function startMode(m){g.mode=m;newMatch()}
+function put(p,a){a=Math.min(a,g.stacks[p]);g.stacks[p]-=a;g.bets[p]+=a;if(!g.stacks[p])g.acted[p]=true}
+function deal(){g.deck=shuf(mkDeck());g.board=[];g.hands=[[g.deck.pop(),g.deck.pop()],[g.deck.pop(),g.deck.pop()]];
+g.pot=0;g.bets=[0,0];g.acted=[false,false];g.street=0;g.show=false;g.hOver=false;g.lastRaise=BB;g.hn++;g.cpuT=0;
+put(g.dealer,SB);put(1-g.dealer,BB);g.turn=g.dealer;
+if(g.acted[g.turn]&&!g.acted[1-g.turn])g.turn=1-g.turn;else if(g.acted[0]&&g.acted[1])endStreet();
+g.view=g.mode==='cpu'?0:g.turn;g.cover=g.mode==='two'&&!g.hOver;
+g.msg='Hand #'+g.hn+' — '+who(g.dealer)+(g.mode==='cpu'&&g.dealer===0?' are':' is')+' the dealer (small blind).';render()}
+function nextHand(){g.dealer=1-g.dealer;deal()}
+function info(p){const mx=Math.max(g.bets[0],g.bets[1]),to=g.stacks[p]+g.bets[p];
+return{mx,tc:Math.min(mx-g.bets[p],g.stacks[p]),allTo:to,minTo:Math.min(to,mx+Math.max(g.lastRaise,BB)),can:to>mx&&g.stacks[1-p]>0}}
+function fold(p){const w=1-p,amt=g.pot+g.bets[0]+g.bets[1];g.stacks[w]+=amt;g.pot=0;g.bets=[0,0];g.hOver=true;
+g.msg=who(p)+(g.mode==='cpu'&&p===0?' fold':' folds')+'. '+who(w)+(g.mode==='cpu'&&w===0?' win':' wins')+' $'+amt+'.';over()}
+function over(){if(!g.stacks[0]||!g.stacks[1])g.matchOver=true}
+function endStreet(){
+if(g.bets[0]!==g.bets[1]){const b=g.bets[0]>g.bets[1]?0:1;const ex=Math.abs(g.bets[0]-g.bets[1]);g.bets[b]-=ex;g.stacks[b]+=ex}
+g.pot+=g.bets[0]+g.bets[1];g.bets=[0,0];g.acted=[!g.stacks[0],!g.stacks[1]];g.lastRaise=BB;
+if(g.street===3)return showdown(false);
+if(!g.stacks[0]||!g.stacks[1]){while(g.board.length<5)g.board.push(g.deck.pop());g.street=3;return showdown(true)}
+g.street++;for(let i=0;i<(g.street===1?3:1);i++)g.board.push(g.deck.pop());
+g.turn=1-g.dealer;if(g.acted[g.turn])g.turn=1-g.turn}
+function showdown(run){const a=best([...g.hands[0],...g.board]),b=best([...g.hands[1],...g.board]);g.show=true;g.hOver=true;
+const pre=run?'All-in! ':'';
+if(a===b){const h=g.pot>>1;g.stacks[0]+=h;g.stacks[1]+=g.pot-h;g.msg=pre+'Split pot — both have '+HN[cat(a)]+'.'}
+else{const w=a>b?0:1,pot=g.pot;g.stacks[w]+=pot;g.msg=pre+who(w)+(g.mode==='cpu'&&w===0?' win':' wins')+' $'+pot+' with '+HN[cat(Math.max(a,b))]+' (vs '+HN[cat(Math.min(a,b))]+').'}
+g.pot=0;over()}
+function act(p,type,to){const o=1-p,i=info(p);
+if(type==='fold')return fin(p,fold(p));
+if(type==='call'){put(p,i.tc);g.msg=who(p)+(i.tc?(g.mode==='cpu'&&p===0?' call $':' calls $')+i.tc:(g.mode==='cpu'&&p===0?' check':' checks'))+'.'}
+else{to=clamp(Math.round(to),i.minTo,i.allTo);const prev=i.mx;put(p,to-g.bets[p]);g.lastRaise=Math.max(g.lastRaise,to-prev);g.acted[o]=!g.stacks[o];
+g.msg=who(p)+(prev?(g.mode==='cpu'&&p===0?' raise to $':' raises to $'):(g.mode==='cpu'&&p===0?' bet $':' bets $'))+to+(g.stacks[p]?'':' (all-in)')+'.'}
+g.acted[p]=true;
+if(!g.acted[o])g.turn=o;else{const m=g.msg;endStreet();if(!g.hOver)g.msg=m+' Next street.'}
+fin(p)}
+function fin(p){if(g.mode==='two'&&!g.hOver&&g.turn!==p){g.cover=true;g.view=g.turn}render()}
+function cpu(){if(g.mode!=='cpu'||g.turn!==1||g.hOver)return;
+const i=info(1),e=equity(1),total=g.pot+g.bets[0]+g.bets[1],odds=i.tc/(total+i.tc),R=Math.random();
+const sized=f=>Math.round((i.mx+f*(total+i.tc))/5)*5;
+if(!i.tc){if(i.can&&(e>.7||(e>.52&&R<.35)||(e<.3&&R<.1)))act(1,'raise',sized(e>.7?.7:.45));else act(1,'call')}
+else{if(i.can&&e>.82&&R<.7)act(1,'raise',sized(.8));else if(e>odds+.04||R<.04)act(1,'call');else act(1,'fold')}}
+function cardH(c,back){if(back)return'<div class="pc back"></div>';return`<div class="pc ${c.s===1||c.s===2?'r':''}"><b>${RN[c.r]||c.r}</b><i>${SU[c.s]}</i></div>`}
+function setR(f){const i=info(g.turn),t=g.pot+g.bets[0]+g.bets[1];g.raise=f==='all'?i.allTo:f==='min'?i.minTo:clamp(Math.round((i.mx+f*(t+i.tc))/5)*5,i.minTo,i.allTo);render()}
+function slide(v){g.raise=+v;const b=document.getElementById('rb');if(b)b.textContent=rtxt()}
+const rtxt=()=>(info(g.turn).mx?'Raise to $':'Bet $')+g.raise;
+function seat(p,hide,viewerSide){const turn=!g.hOver&&g.turn===p&&!g.cover;
+const hideCards=viewerSide?g.cover:!g.show;
+return`<div class="seat ${turn?'turn':''}"><div class="cards">${g.hands[p].map(c=>cardH(c,hideCards)).join('')}</div><div class="info"><div class="nm">${who(p)}${g.dealer===p?'<span class="dl">D</span>':''}</div><div class="stk">$${g.stacks[p]}</div><div class="bet">${g.bets[p]?'Bet: $'+g.bets[p]:'&nbsp;'}</div></div></div>`}
+function render(){const A=document.getElementById('app');
+if(!g.mode){A.innerHTML=`<div class="ov"><h2>HEADS-UP HOLD'EM</h2><p>Two-player Texas Hold'em. Blinds $${SB}/$${BB}, starting stacks $${START}. Win all your opponent's chips.</p><button class="btn" onclick="startMode('cpu')">Play vs computer</button><button class="btn alt" onclick="startMode('two')">Two players (pass &amp; play)</button></div>`;return}
+const v=g.view,o=1-v,mine=!g.hOver&&g.turn===v&&!g.cover&&(g.mode==='two'||v===0),i=info(v);
+const rk=g.hn+'-'+g.street+'-'+g.turn+'-'+i.mx;if(g.rk!==rk){g.rk=rk;g.raise=i.minTo}g.raise=clamp(g.raise,i.minTo,i.allTo);
+const sn=['Pre-flop','Flop','Turn','River'][g.street];
+let h=`<div class="bar"><span>Hand #${g.hn} · Blinds $${SB}/$${BB}</span><span>${sn}</span></div>`;
+h+=seat(o,0,false);
+h+=`<div class="board"><div class="cards">${[0,1,2,3,4].map(k=>g.board[k]?cardH(g.board[k]):'<div class="pc empty"></div>').join('')}</div><div class="pot">Pot: $${g.pot+g.bets[0]+g.bets[1]}</div></div>`;
+h+=`<div class="msg">${g.msg}${!g.hOver&&g.mode==='cpu'&&g.turn===1?'<br><b>CPU is thinking…</b>':''}</div>`;
+h+=seat(v,0,true);
+h+=`<div class="act">`;
+if(mine){h+=`<div class="row"><button class="btn f" onclick="act(${v},'fold')">Fold</button><button class="btn" onclick="act(${v},'call')">${i.tc?'Call $'+i.tc+(i.tc>=g.stacks[v]?' (all-in)':''):'Check'}</button></div>`;
+if(i.can)h+=`<input type="range" min="${i.minTo}" max="${i.allTo}" step="1" value="${g.raise}" oninput="slide(this.value)"><div class="row"><button class="btn q" onclick="setR('min')">Min</button><button class="btn q" onclick="setR(.5)">½ Pot</button><button class="btn q" onclick="setR(1)">Pot</button><button class="btn q" onclick="setR('all')">All-in</button></div><button class="btn" id="rb" onclick="act(${v},'raise',g.raise)">${rtxt()}</button>`}
+if(g.hOver)h+=g.matchOver?`<p style="text-align:center;margin:4px"><b>${g.stacks[0]?who(0)+(g.mode==='cpu'?' win':' wins'):who(1)+' wins'} the match!</b></p><div class="row"><button class="btn" onclick="newMatch()">New match</button><button class="btn alt" onclick="g.mode=null;render()">Menu</button></div>`:`<button class="btn" onclick="nextHand()">Next hand</button>`;
+h+=`</div>`;
+if(g.cover)h+=`<div class="ov"><h2>${who(g.turn)}</h2><p>Pass the device to ${who(g.turn)}, then tap to reveal your cards.</p><button class="btn" onclick="g.cover=false;render()">Reveal my cards</button></div>`;
+A.innerHTML=h;
+if(g.mode==='cpu'&&g.turn===1&&!g.hOver&&!g.cpuT){g.cpuT=1;setTimeout(()=>{g.cpuT=0;cpu()},1000)}}
+render();
+</script>
+</body>
+</html>
