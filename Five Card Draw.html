@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Five Card Draw</title>
+<style>
+:root{--bg:#0f4d2e;--panel:rgba(0,0,0,.28);--fg:#fff;--muted:#bfe0cb;--gold:#ffd24a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a2e1c}}
+:root[data-theme="dark"]{--bg:#0a2e1c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center;padding:12px}
+#app{width:100%;max-width:620px;display:flex;flex-direction:column;gap:10px}
+.bar{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted)}.bar b{color:var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.seat{background:var(--panel);border-radius:12px;padding:8px 10px}
+.seat.turn{outline:2px solid var(--gold)}.seat.fold{opacity:.45}
+.nm{font-weight:700;font-size:.9rem}.stk{color:var(--gold);font-weight:700}.sub{font-size:.75rem;color:var(--muted);min-height:1.1em}
+.dl{display:inline-block;background:#fff;color:#000;border-radius:50%;width:16px;height:16px;text-align:center;font-size:.65rem;line-height:16px;font-weight:800;margin-left:5px}
+.cards{display:flex;gap:5px;margin-top:5px}
+.pc{width:50px;height:72px;border-radius:7px;background:#fff;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,.4);line-height:1;border:0;font-family:inherit;padding:0}
+.pc b{font-size:1.25rem}.pc i{font-style:normal;font-size:1.4rem}.pc.r{color:#d32f2f}
+.pc.back{background:repeating-linear-gradient(45deg,#1a237e,#1a237e 4px,#283593 4px,#283593 8px);border:2px solid #fff}
+.pc.s{width:26px;height:38px;border-radius:4px}.pc.s b{font-size:.75rem}.pc.s i{font-size:.8rem}
+.pc.sel{transform:translateY(-14px);box-shadow:0 0 0 3px var(--gold)}
+.me .cards{justify-content:center;margin:10px 0 14px}
+.msg{text-align:center;min-height:2.6em;font-size:.95rem}
+.act{display:flex;gap:8px;flex-wrap:wrap}
+.btn{flex:1;min-width:100px;background:#fff;color:#0f4d2e;border:0;border-radius:10px;padding:13px 10px;font-size:1rem;font-weight:700;cursor:pointer;font-family:inherit}
+.btn.f{background:#c62828;color:#fff}.btn.alt{background:var(--panel);color:#fff;border:1px solid #fff6}
+.chips{display:flex;gap:6px;justify-content:center}.chips button{width:44px;height:44px;border-radius:10px;border:1px solid #fff6;background:var(--panel);color:#fff;font-weight:700;font-size:1rem;cursor:pointer}
+.chips button.on{background:#fff;color:#0f4d2e}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;z-index:5}
+.ov h2{margin:0;font-size:1.8rem}.ov p{margin:0;color:var(--muted);max-width:420px}.ov .btn{flex:none;min-width:240px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const ANTE=10,START=500,SU='♠♥♦♣',RN={11:'J',12:'Q',13:'K',14:'A'};
+const HN=['High card','a Pair','Two pair','Three of a kind','a Straight','a Flush','a Full house','Four of a kind','a Straight flush'];
+let g={cfg:{n:4,h:1},on:false};
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const mkDeck=()=>{const d=[];for(let s=0;s<4;s++)for(let r=2;r<=14;r++)d.push({r,s});return d};
+function ev5(c){const r=c.map(x=>x.r).sort((a,b)=>b-a),fl=c.every(x=>x.s===c[0].s),cnt={};
+r.forEach(x=>cnt[x]=(cnt[x]||0)+1);
+const gr=Object.keys(cnt).map(Number).sort((a,b)=>cnt[b]-cnt[a]||b-a);
+let st=0;if(new Set(r).size===5){if(r[0]-r[4]===4)st=r[0];else if(r[0]===14&&r[1]===5)st=5}
+const m=cnt[gr[0]],m2=cnt[gr[1]];let cat,tb;
+if(st&&fl){cat=8;tb=[st]}else if(m===4){cat=7;tb=gr}else if(m===3&&m2===2){cat=6;tb=gr}else if(fl){cat=5;tb=r}else if(st){cat=4;tb=[st]}else if(m===3){cat=3;tb=gr}else if(m===2&&m2===2){cat=2;tb=gr}else if(m===2){cat=1;tb=gr}else{cat=0;tb=r}
+let s=cat;for(let i=0;i<5;i++)s=s*15+(tb[i]||0);return s}
+const catOf=s=>Math.floor(s/15**5);
+const sortH=h=>h.sort((a,b)=>b.r-a.r||a.s-b.s);
+const who=p=>g.names[p];
+function cfg(k,v){g.cfg[k]=v;if(g.cfg.h>g.cfg.n)g.cfg.h=g.cfg.n;render()}
+function start(){const{n,h}=g.cfg;g.n=n;g.h=h;g.on=true;g.matchOver=false;g.hn=0;g.dealer=Math.random()*n|0;
+g.names=Array.from({length:n},(_,p)=>p<h?(h===1?'You':'Player '+(p+1)):'CPU '+(p-h+1));g.stacks=Array(n).fill(START);deal()}
+const nextAlive=f=>{for(let k=1;k<=g.n;k++){const q=(f+k)%g.n;if(g.hands[q].length)return q}};
+function deal(){g.hn++;g.deck=shuf(mkDeck());g.hands=[];g.folded=[];g.contrib=[];g.drew=[];g.bets=Array(g.n).fill(0);
+for(let p=0;p<g.n;p++){if(g.stacks[p]>0){g.hands[p]=sortH([g.deck.pop(),g.deck.pop(),g.deck.pop(),g.deck.pop(),g.deck.pop()]);g.folded[p]=false;const a=Math.min(ANTE,g.stacks[p]);g.stacks[p]-=a;g.contrib[p]=a}else{g.hands[p]=[];g.folded[p]=true;g.contrib[p]=0}}
+g.dealer=nextAlive(g.dealer);g.stage='bet1';g.show=false;g.lastActor=-1;g.cpuT=0;g.cover=false;g.sel=new Set();
+g.msg='Hand #'+g.hn+': ante $'+ANTE+' paid. Betting round 1 (bets of $20).';startRound()}
+function startRound(){g.cur=0;g.bets=Array(g.n).fill(0);g.acted=Array(g.n).fill(false);g.raises=0;const t=nextActor(g.dealer);if(t<0)endRound();else{g.turn=t;touch()}}
+function nextActor(f){for(let k=1;k<=g.n;k++){const q=(f+k)%g.n;if(g.hands[q].length&&!g.folded[q]&&g.stacks[q]>0&&(!g.acted[q]||g.bets[q]<g.cur))return q}return -1}
+function touch(){if(g.h>1&&g.turn<g.h&&g.stage!=='over'&&g.lastActor!==g.turn){g.cover=true;g.view=g.turn}else if(g.h===1)g.view=0;render()}
+const live=()=>[...Array(g.n).keys()].filter(p=>g.hands[p].length&&!g.folded[p]);
+const pay=(p,a)=>{g.stacks[p]-=a;g.bets[p]+=a;g.contrib[p]+=a};
+function act(p,type){const inc=g.stage==='bet1'?20:40,need=g.cur-g.bets[p];
+if(type==='fold'){g.folded[p]=true;g.msg=who(p)+' folded.';const l=live();if(l.length===1)return win1(l[0])}
+else if(type==='call'){const a=Math.min(need,g.stacks[p]);pay(p,a);g.msg=who(p)+(a?' called $'+a:' checked')+'.'}
+else{const prev=g.cur,to=prev+inc;pay(p,to-g.bets[p]);g.cur=to;g.raises++;g.msg=who(p)+(prev?' raised to $':' bet $')+to+'.'}
+g.acted[p]=true;g.lastActor=p;
+const n=nextActor(p);if(n<0)endRound();else{g.turn=n;touch()}}
+function endRound(){if(g.stage==='bet1'){g.stage='draw';const l=live();const o=[];for(let k=1;k<=g.n;k++){const q=(g.dealer+k)%g.n;if(l.includes(q))o.push(q)}
+g.dq=o;g.di=0;g.turn=o[0];g.sel=new Set();g.msg='Draw phase: replace up to 3 cards.';touch()}else showdown()}
+function drawDone(p,idx){idx.forEach(i=>g.hands[p][i]=g.deck.pop());sortH(g.hands[p]);g.drew[p]=idx.length;g.msg=who(p)+(idx.length?' drew '+idx.length+(idx.length>1?' cards.':' card.'):' stood pat.');g.lastActor=p;g.sel=new Set();
+if(++g.di>=g.dq.length){g.stage='bet2';g.msg+=' Betting round 2 (bets of $40).';startRound()}else{g.turn=g.dq[g.di];touch()}}
+function sel(i){if(g.stage!=='draw'||g.cover||g.turn!==g.view)return;if(g.sel.has(i))g.sel.delete(i);else if(g.sel.size<3)g.sel.add(i);render()}
+function pot(){return g.contrib.reduce((a,b)=>a+b,0)}
+function checkMatch(){const a=g.stacks.filter(s=>s>0).length,ha=g.stacks.slice(0,g.h).filter(s=>s>0).length;g.matchOver=a<2||ha===0}
+function win1(w){const amt=pot();g.stacks[w]+=amt;g.stage='over';g.show=false;g.msg='🏆 '+who(w)+' — $'+amt+' (everyone else folded)';checkMatch();render()}
+function showdown(){const l=live(),sc={};l.forEach(p=>sc[p]=ev5(g.hands[p]));
+const lv=[...new Set(g.contrib.filter(c=>c>0))].sort((a,b)=>a-b);let prev=0;const win={};
+for(const L of lv){let pt=0;for(let p=0;p<g.n;p++)pt+=Math.min(g.contrib[p],L)-Math.min(g.contrib[p],prev);
+let el=l.filter(p=>g.contrib[p]>=L);if(!el.length){const mx=Math.max(...l.map(q=>g.contrib[q]));el=l.filter(p=>g.contrib[p]===mx)}
+const top=Math.max(...el.map(p=>sc[p])),ws=el.filter(p=>sc[p]===top),sh=Math.floor(pt/ws.length);
+ws.forEach((p,i)=>{const a=sh+(i?0:pt-sh*ws.length);g.stacks[p]+=a;win[p]=(win[p]||0)+a});prev=L}
+g.stage='over';g.show=true;g.msg=Object.keys(win).map(p=>'🏆 '+who(+p)+' +$'+win[p]+' ('+HN[catOf(sc[p])].replace(/^a /,'')+')').join(' · ');checkMatch();render()}
+function cpuDiscard(h){if(catOf(ev5(h))>=4)return[];const cnt={};h.forEach(x=>cnt[x.r]=(cnt[x.r]||0)+1);
+let keep=h.map((x,i)=>cnt[x.r]>1?i:-1).filter(i=>i>=0);
+if(!keep.length){const fs=[0,1,2,3].find(s=>h.filter(x=>x.s===s).length===4);
+keep=fs!==undefined?h.map((x,i)=>x.s===fs?i:-1).filter(i=>i>=0):h.map((_,i)=>i).sort((a,b)=>h[b].r-h[a].r).slice(0,2)}
+return h.map((_,i)=>i).filter(i=>!keep.includes(i)).slice(0,3)}
+function cpuStep(){const p=g.turn;if(g.stage==='over'||p<g.h)return;
+if(g.stage==='draw')return drawDone(p,cpuDiscard(g.hands[p]));
+const h=g.hands[p],c=catOf(ev5(h)),hi=Math.max(...h.map(x=>x.r)),inc=g.stage==='bet1'?20:40,need=g.cur-g.bets[p],R=Math.random();
+const canR=g.raises<3&&g.stacks[p]>=g.cur+inc-g.bets[p];
+const pr=c===1?h.map(x=>x.r).find((r,i,a)=>a.filter(y=>y===r).length===2):0;let w;
+if(g.stage==='bet1'){if(c>=3)w='raise';else if(c===2||pr>=10)w=R<.5?'raise':'call';else if(c===1)w=need<=inc||R<.3?'call':'fold';else w=(hi>=13&&need<=inc&&R<.6)||R<.12?'call':'fold'}
+else{if(c>=4)w=R<.8?'raise':'call';else if(c===3)w=R<.5?'raise':'call';else if(c===2)w=R<.4?'raise':'call';else if(c===1)w=(pr>=9&&need<=inc)||R<.2?'call':'fold';else w=R<.08&&!need?'raise':'fold'}
+if(!need&&w==='fold')w='call';if(w==='raise'&&!canR)w='call';act(p,w)}
+const cardH=(c,back,sm,extra)=>back?`<div class="pc back ${sm?'s':''}"></div>`:`<${extra?'button':'div'} class="pc ${sm?'s':''} ${c.s===1||c.s===2?'r':''} ${extra&&extra.on?'sel':''}" ${extra?`onclick="sel(${extra.i})"`:''}><b>${RN[c.r]||c.r}</b><i>${SU[c.s]}</i></${extra?'button':'div'}>`;
+function seatH(p){const f=g.folded[p],out=!g.hands[p].length,t=g.turn===p&&g.stage!=='over'&&!g.cover;
+const st=out?'Out':f?'Folded':g.stacks[p]===0?'All-in':g.bets[p]?'Bet $'+g.bets[p]:'';
+const sub=[st,g.stage!=='bet1'&&g.drew[p]!==undefined&&!f?'drew '+g.drew[p]:''].filter(Boolean).join(' · ');
+return`<div class="seat ${t?'turn':''} ${f||out?'fold':''}"><div class="nm">${who(p)}${g.dealer===p?'<span class="dl">D</span>':''}</div><div class="stk">$${g.stacks[p]}</div><div class="sub">${sub}</div>${out?'':`<div class="cards">${g.hands[p].map(c=>cardH(c,!(g.show&&!f),true)).join('')}</div>`}</div>`}
+function render(){const A=document.getElementById('app');
+if(!g.on){const c=g.cfg,ch=(k,a,b)=>Array.from({length:b-a+1},(_,i)=>a+i).map(v=>`<button class="${c[k]===v?'on':''}" onclick="cfg('${k}',${v})">${v}</button>`).join('');
+A.innerHTML=`<div class="ov"><h2>FIVE CARD DRAW</h2><p>Poker for up to 6 players. $${START} stacks, $${ANTE} ante. Bet, swap up to 3 cards, bet again, best hand wins. Seats you don't give to humans are played by the computer.</p><p><b>Players</b></p><div class="chips">${ch('n',2,6)}</div><p><b>Humans (pass &amp; play)</b></p><div class="chips">${ch('h',1,c.n)}</div><button class="btn" onclick="start()">Deal</button></div>`;return}
+const v=g.view,showMine=g.h===1||g.stage==='over'||(g.turn===v&&!g.cover);
+let h=`<div class="bar"><span>Hand #${g.hn} · Ante $${ANTE}</span><span>Pot <b>$${pot()}</b></span><span>${{bet1:'Betting 1',draw:'Draw',bet2:'Betting 2',over:'Showdown'}[g.stage]}</span></div>`;
+h+=`<div class="grid">${[...Array(g.n).keys()].filter(p=>p!==v).map(seatH).join('')}</div>`;
+h+=`<div class="msg">${g.msg}${g.stage!=='over'&&g.turn>=g.h?`<br><b>${who(g.turn)} is thinking…</b>`:''}</div>`;
+const mine=g.stage!=='over'&&g.turn===v&&!g.cover,f=g.folded[v],t=mine;
+h+=`<div class="seat me ${t?'turn':''} ${f?'fold':''}"><div class="nm">${who(v)}${g.dealer===v?'<span class="dl">D</span>':''} · <span class="stk">$${g.stacks[v]}</span> <span class="sub">${g.bets[v]?'Bet $'+g.bets[v]:''}${f?' Folded':''}</span></div>`;
+if(g.hands[v].length)h+=`<div class="cards">${g.hands[v].map((c,i)=>cardH(c,!showMine,false,g.stage==='draw'&&mine?{i,on:g.sel.has(i)}:null)).join('')}</div>`;
+if(showMine&&g.stage!=='over'&&!f&&g.hands[v].length){const hc=catOf(ev5(g.hands[v]));h+=`<div class="sub" style="text-align:center">You hold ${HN[hc]}</div>`}
+h+=`</div><div class="act">`;
+if(mine&&g.stage==='draw'){const k=g.sel.size;h+=`<button class="btn" onclick="drawDone(${v},[...g.sel])">${k?'Draw '+k+' card'+(k>1?'s':''):'Stand pat'}</button><div class="sub" style="width:100%;text-align:center">Tap up to 3 cards to replace</div>`}
+else if(mine){const inc=g.stage==='bet1'?20:40,need=g.cur-g.bets[v],can=g.raises<3&&g.stacks[v]>=g.cur+inc-g.bets[v];
+h+=`<button class="btn f" onclick="act(${v},'fold')">Fold</button><button class="btn" onclick="act(${v},'call')">${need?'Call $'+Math.min(need,g.stacks[v])+(need>=g.stacks[v]?' (all-in)':''):'Check'}</button>`;
+if(can)h+=`<button class="btn" onclick="act(${v},'raise')">${g.cur?'Raise to $'+(g.cur+inc):'Bet $'+inc}</button>`}
+if(g.stage==='over')h+=g.matchOver?`<div style="width:100%;text-align:center;margin:4px"><b>${g.stacks.filter(s=>s>0).length===1?who(g.stacks.findIndex(s=>s>0))+' wins the match!':'All human players are out.'}</b></div><button class="btn" onclick="start()">New match</button><button class="btn alt" onclick="g.on=false;render()">Menu</button>`:`<button class="btn" onclick="deal()">Next hand</button>`;
+h+=`</div>`;
+if(g.cover)h+=`<div class="ov"><h2>${who(g.turn)}</h2><p>Pass the device to ${who(g.turn)}, then tap to reveal your cards.</p><button class="btn" onclick="g.cover=false;render()">Reveal my cards</button></div>`;
+A.innerHTML=h;
+if(g.stage!=='over'&&g.turn>=g.h&&!g.cover&&!g.cpuT){g.cpuT=1;setTimeout(()=>{g.cpuT=0;cpuStep()},900)}}
+render();
+</script>
+</body>
+</html>
