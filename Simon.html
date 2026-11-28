@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simon</title>
+<style>
+:root{--bg:#eef1f5;--fg:#1c2530;--mut:#5b6775;--body:#2a313b;--g:#2f7d52;--r:#a8433e;--y:#b8922a;--b:#3a5fa8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14181f;--fg:#e8edf3;--mut:#9aa6b4;--body:#0c0f14}}
+:root[data-theme="dark"]{--bg:#14181f;--fg:#e8edf3;--mut:#9aa6b4;--body:#0c0f14}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,sans-serif;display:flex;justify-content:center;min-height:100vh}
+main{width:min(100%,460px);padding:16px;text-align:center}
+h1{font:600 30px Georgia,serif;margin:4px 0 2px}
+.sub{color:var(--mut);margin:0 0 14px;font-size:14px}
+#status{font:italic 19px Georgia,serif;min-height:28px;margin:0 0 12px}
+.wrap{position:relative;width:min(100%,420px);aspect-ratio:1;margin:0 auto;padding:12px;background:var(--body);border-radius:50%}
+.pads{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;height:100%}
+.pad{border:0;padding:0;cursor:pointer;transition:filter .08s,box-shadow .08s;-webkit-tap-highlight-color:transparent}
+.pad:focus-visible{outline:3px solid #f2a900;outline-offset:3px}
+.pad[data-i="0"]{background:var(--g);border-radius:100% 6px 6px 6px}
+.pad[data-i="1"]{background:var(--r);border-radius:6px 100% 6px 6px}
+.pad[data-i="2"]{background:var(--y);border-radius:6px 6px 6px 100%}
+.pad[data-i="3"]{background:var(--b);border-radius:6px 6px 100% 6px}
+.pad.lit{filter:brightness(1.9) saturate(1.3);box-shadow:0 0 28px 6px rgba(255,255,255,.35)}
+.pad:disabled{cursor:default}
+#go{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:6px solid var(--body);background:var(--bg);color:var(--fg);font:600 20px Georgia,serif;cursor:pointer;line-height:1.15}
+#go:focus-visible{outline:3px solid #f2a900;outline-offset:2px}
+#go small{display:block;font:12px system-ui,sans-serif;color:var(--mut)}
+.score{margin-top:16px;color:var(--mut);font-size:15px}
+</style>
+</head>
+<body>
+<main>
+<h1>Simon</h1>
+<p class="sub">Watch the pattern, then repeat it. It grows by one each round.</p>
+<p id="status" aria-live="polite">Press Start to play.</p>
+<div class="wrap">
+  <div class="pads">
+    <button class="pad" data-i="0" aria-label="Green pad" disabled></button>
+    <button class="pad" data-i="1" aria-label="Red pad" disabled></button>
+    <button class="pad" data-i="2" aria-label="Yellow pad" disabled></button>
+    <button class="pad" data-i="3" aria-label="Blue pad" disabled></button>
+  </div>
+  <button id="go">Start</button>
+</div>
+<p class="score">Best: <span id="best">0</span>. On a keyboard, use keys 1 to 4.</p>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const pads=[...document.querySelectorAll('.pad')];
+const FREQ=[392,330,262,196];
+let seq=[],pos=0,state='idle',best=0,ac=null,timers=[];
+try{best=+localStorage.getItem('simon-best')||0}catch(e){}
+$('#best').textContent=best;
+
+function audio(){
+  if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(ac&&ac.state==='suspended')ac.resume();
+}
+function tone(f,dur,type){
+  if(!ac)return;
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.type=type||'sine';o.frequency.value=f;
+  g.gain.setValueAtTime(.0001,ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(.25,ac.currentTime+.02);
+  g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+dur/1000);
+  o.connect(g).connect(ac.destination);
+  o.start();o.stop(ac.currentTime+dur/1000+.05);
+}
+function flash(i,dur){
+  pads[i].classList.add('lit');
+  tone(FREQ[i],dur);
+  setTimeout(()=>pads[i].classList.remove('lit'),dur);
+}
+function later(fn,ms){timers.push(setTimeout(fn,ms))}
+function setPads(on){pads.forEach(p=>p.disabled=!on)}
+function say(t){$('#status').textContent=t}
+function label(){
+  const g=$('#go');
+  if(state==='idle')g.innerHTML='Start';
+  else if(state==='over')g.innerHTML='Again';
+  else g.innerHTML=seq.length+'<small>round</small>';
+}
+
+function start(){
+  audio();
+  timers.forEach(clearTimeout);timers=[];
+  seq=[];state='show';setPads(false);
+  next();
+}
+function next(){
+  seq.push(Math.floor(Math.random()*4));
+  pos=0;state='show';setPads(false);label();
+  say('Watch the pattern…');
+  const step=Math.max(260,620-seq.length*22);
+  seq.forEach((s,k)=>later(()=>flash(s,step*.7),700+k*step));
+  later(()=>{state='input';setPads(true);say('Your turn.')},700+seq.length*step);
+}
+function press(i){
+  if(state!=='input')return;
+  flash(i,160);
+  if(i!==seq[pos]){fail();return}
+  pos++;
+  if(pos===seq.length){
+    state='wait';setPads(false);
+    say('Correct.');
+    later(next,800);
+  }
+}
+function fail(){
+  const score=seq.length-1;
+  state='over';setPads(false);label();
+  tone(110,500,'sawtooth');
+  if(score>best){
+    best=score;$('#best').textContent=best;
+    try{localStorage.setItem('simon-best',best)}catch(e){}
+    say('Wrong pad. New best: '+score+' '+(score===1?'round':'rounds')+'.');
+  }else say('Wrong pad. You cleared '+score+' '+(score===1?'round':'rounds')+'.');
+}
+
+pads.forEach((p,i)=>p.addEventListener('click',()=>press(i)));
+$('#go').addEventListener('click',()=>{if(state==='idle'||state==='over')start()});
+addEventListener('keydown',e=>{
+  if(e.key>='1'&&e.key<='4')press(+e.key-1);
+});
+</script>
+</body>
+</html>
