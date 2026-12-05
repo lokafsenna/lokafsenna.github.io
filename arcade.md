@@ -13,6 +13,8 @@
  - Neon Outlaw: [neonoutlaw](NeonOutlaw.html)
  
  - Number Sprint: [numbersprint](numbersprint.html)
+ 
+ - Red Pen: [Red Pen](RedPenAReadingAndWritingGame.html) 
 
  - Star Defender: [stardefender](StarDefender.html)
 
