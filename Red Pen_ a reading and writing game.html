@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Red Pen: a reading and writing game</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Literata:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F1F5FA;--card:#FFFFFF;--ink:#14213D;--soft:#4A5878;--line:#D5DDEA;--hi:#FFE14D;--red:#D62839;--green:#17825A;--accent:#14213D;--onaccent:#FFFFFF;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0D1424;--card:#172036;--ink:#EDF1FA;--soft:#A5B2CF;--line:#2B3857;--hi:#E8C92F;--red:#FF6B76;--green:#4FD1A1;--accent:#FFE14D;--onaccent:#14213D;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0D1424;--card:#172036;--ink:#EDF1FA;--soft:#A5B2CF;--line:#2B3857;--hi:#E8C92F;--red:#FF6B76;--green:#4FD1A1;--accent:#FFE14D;--onaccent:#14213D;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.5 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+main{max-width:660px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:clamp(44px,12vw,76px);line-height:.95;margin:8px 0 14px;font-weight:800;letter-spacing:-.03em}
+h1 span{display:inline-block;color:var(--red);transform:rotate(-3deg)}
+h2{font-size:28px;margin:0 0 6px;font-weight:800;letter-spacing:-.02em}
+p{margin:0 0 14px}
+.card{background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:22px 20px;box-shadow:6px 6px 0 var(--ink)}
+.lede{font-size:19px;color:var(--soft);max-width:34em}
+.modes{display:grid;gap:10px;margin:18px 0 22px;padding:0;list-style:none}
+.modes li{border-left:4px solid var(--red);padding-left:12px}
+.modes b{display:block}
+.modes span{color:var(--soft);font-size:15px}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.go{background:var(--accent);color:var(--onaccent);border:2px solid var(--ink);border-radius:10px;padding:12px 22px;font-weight:800;font-size:18px}
+.go:hover{transform:translate(-1px,-1px)}
+.ghost{background:none;border:2px solid var(--ink);border-radius:10px;padding:10px 18px;font-weight:700}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;font-weight:700}
+.pens{display:flex;gap:6px;align-items:center}
+.pen{width:8px;height:26px;background:var(--red);border-radius:4px 4px 1px 1px;transform:rotate(12deg)}
+.pen.lost{background:transparent;border:2px dashed var(--soft)}
+.dots{display:flex;gap:4px;margin-bottom:16px}
+.dots i{flex:1;height:6px;border-radius:3px;background:var(--line)}
+.dots i.ok{background:var(--green)}.dots i.no{background:var(--red)}.dots i.now{background:var(--ink)}
+.tag{display:inline-block;font-weight:700;font-size:14px;padding:2px 10px;border:2px solid var(--ink);border-radius:999px;margin-bottom:12px}
+.text{font:400 21px/1.6 "Literata",Georgia,serif;margin:0 0 14px}
+.text.bad{text-decoration:underline wavy var(--red);text-decoration-thickness:1.5px;text-underline-offset:5px}
+mark{background:var(--hi);color:#14213D;padding:0 4px;border-radius:3px;font-weight:600}
+.q{font-weight:800;font-size:19px;margin-bottom:12px}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:12px 14px;width:100%}
+.opt kbd{font:800 14px "Bricolage Grotesque",sans-serif;border:2px solid var(--ink);border-radius:6px;min-width:26px;height:26px;display:grid;place-items:center;flex:none}
+.opt:not(:disabled):hover{background:var(--hi);color:#14213D}
+.opt:disabled{cursor:default}
+.opt.right{background:var(--green);border-color:var(--green);color:#fff}
+.opt.right kbd{border-color:#fff}
+.opt.wrong{border-color:var(--red);color:var(--red);text-decoration:line-through;text-decoration-thickness:2px}
+.fb{margin-top:16px;padding:14px;border-radius:10px;border-left:6px solid var(--green);background:var(--bg)}
+.fb.no{border-left-color:var(--red)}
+.fb b{display:block;margin-bottom:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.big{font-size:64px;font-weight:800;line-height:1;letter-spacing:-.03em;margin:6px 0}
+.tally{display:grid;gap:6px;margin:14px 0;padding:0;list-style:none}
+.tally li{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0}
+.miss{border-top:2px solid var(--line);padding-top:12px;margin-top:12px}
+.miss .text{font-size:18px;margin-bottom:6px}
+.corner{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--soft);margin-top:22px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+// [type, text, question, options, answerIndex, explanation]. *word* is highlighted.
+var Q=[
+["word","The witness’s story was so *implausible* that the jury traded doubtful looks.","What does the highlighted word most likely mean?",["hard to believe","easy to prove","full of detail","told too quietly"],0,"The jury’s doubtful looks are the clue. A story people doubt is hard to believe."],
+["word","After weeks without rain, the farmers were grateful for even a *meager* harvest.","What does the highlighted word most likely mean?",["small in amount","wonderfully rich","late in the season","expensive to sell"],0,"“Even a” signals the harvest was tiny after the drought."],
+["word","Mia’s *candid* answer surprised everyone. She said exactly what she thought.","What does the highlighted word most likely mean?",["honest and direct","carefully rehearsed","polite but vague","angry and loud"],0,"The second sentence defines it: saying exactly what you think is being candid."],
+["word","The new rule was *ambiguous*, so students argued about what it actually meant.","What does the highlighted word most likely mean?",["open to more than one meaning","strict and unfair","brand new","easy to follow"],0,"If people argue over what it means, it can be read more than one way."],
+["word","The coach tried to *appease* the angry fans by offering free tickets to the next game.","What does the highlighted word most likely mean?",["calm by giving something","argue with","ignore completely","embarrass in public"],0,"Free tickets are offered to settle the fans down."],
+["word","Her *tenacious* effort paid off after her tenth failed experiment.","What does the highlighted word most likely mean?",["stubbornly persistent","careless","fast and sloppy","lucky"],0,"Trying again after ten failures shows persistence."],
+["word","Because the club’s budget was *frugal*, they reused old posters instead of printing new ones.","What does the highlighted word most likely mean?",["careful about spending","very large","secret","poorly planned"],0,"Reusing posters to save money is frugal behavior."],
+["word","The *benevolent* owner gave free meals to anyone who could not pay.","What does the highlighted word most likely mean?",["kind and generous","greedy","forgetful","strict"],0,"Giving free meals to people in need shows kindness."],
+["fix","Their going to the game, but there bus is late.","Which version is correct?",["They’re going to the game, but their bus is late.","Their going to the game, but their bus is late.","They’re going to the game, but there bus is late.","There going to the game, but they’re bus is late."],0,"They’re = they are. Their = belonging to them."],
+["fix","Me and Jaylen was late to class.","Which version is correct?",["Jaylen and I were late to class.","Jaylen and me were late to class.","Me and Jaylen were late to class.","Jaylen and I was late to class."],0,"Two people means “were.” Drop Jaylen and you’d say “I was,” so use “I,” not “me.”"],
+["fix","The team lost it’s third game in a row.","Which version is correct?",["The team lost its third game in a row.","The team lost it’s third game in a row.","The team lost their’s third game in a row.","The team lost its’ third game in a row."],0,"“It’s” always means “it is.” Possession is “its,” with no apostrophe."],
+["fix","Between you and I, that test was easy.","Which version is correct?",["Between you and me, that test was easy.","Between you and I, that test was easy.","Between I and you, that test was easy.","Between me and you’s, that test was easy."],0,"After a preposition like “between,” use object pronouns: me, him, her, us, them."],
+["fix","She don’t have no time for homework.","Which version is correct?",["She doesn’t have any time for homework.","She don’t have any time for homework.","She doesn’t have no time for homework.","She do not has any time for homework."],0,"“She” takes “doesn’t,” and “no” plus “don’t” is a double negative."],
+["fix","Each of the students have a locker.","Which version is correct?",["Each of the students has a locker.","Each of the students have lockers has.","Each of the students are having a locker.","Each of the student have a locker."],0,"“Each” is singular, so it takes “has,” even with “students” right after it."],
+["fix","I could of finished sooner if I’d started earlier.","Which version is correct?",["I could have finished sooner if I’d started earlier.","I could of finished sooner if I started earlier.","I could’ve of finished sooner if I’d started earlier.","I can of finished sooner if I’d started earlier."],0,"“Could’ve” sounds like “could of,” but the real words are “could have.”"],
+["fix","Running down the hall, the bell rang.","Which version is correct?",["Running down the hall, Dana heard the bell ring.","Running down the hall, the bell rang loudly.","The bell, running down the hall, rang.","Running down the hall, the bell was ringing."],0,"A bell can’t run. The person doing the running must come right after the comma."],
+["read","Marcus checked his phone for the fourth time in ten minutes. His interview was at two, and the bus still hadn’t come.","How does Marcus most likely feel?",["Anxious about being late","Bored with waiting","Proud of his preparation","Angry at his friend"],0,"Repeated phone checks plus a deadline and a late bus signal worry."],
+["read","The new bakery opened on Main Street in March. By June, three nearby shops had closed, and one owner blamed the bakery’s low prices.","What is the shop owner suggesting?",["The bakery’s prices pulled customers away","The bakery sold bad food","Main Street was too quiet","The shops closed in March"],0,"The owner links the closings to the bakery’s low prices. Note this is their claim, not proven fact."],
+["read","Lena read the label twice: “Contains peanuts.” She set the cookie back on the plate. “Not this one, Dev,” she said.","Why does Lena say this to Dev?",["Dev may be allergic to peanuts","Dev dislikes cookies","The cookie is stale","Lena wants it for herself"],0,"Reading the label twice and then warning Dev suggests a safety concern."],
+["read","Every morning, Mr. Okafor watered the single tomato plant on his balcony. “Patience,” he told it, “is also a kind of gardening.”","What does Mr. Okafor mean?",["Good things need time and steady care","Tomatoes grow best in small spaces","Gardening is too slow to enjoy","He is tired of waiting"],0,"He treats patience as part of the work, like watering."],
+["read","Although the film got terrible reviews, the theater was packed on opening night.","Which inference is best supported?",["The reviews did not stop many people from going","The film was actually excellent","The theater was too small","Nobody read the reviews"],0,"“Although” sets up a contrast. Bad reviews, yet a full theater."],
+["read","Priya’s essay began: “Nobody talks about the quiet kids until the quiet kids stop being quiet.”","What is the main point of this opening line?",["Overlooked people get noticed when they finally speak up","Quiet students should talk more","Teachers prefer loud classes","Essays should start with a quote"],0,"The line contrasts being ignored with being heard once the silence ends."],
+["read","The author describes the hallway as “a sea of backpacks.”","What does this comparison suggest?",["The hallway is crowded with students","The hallway is flooded","Backpacks are expensive","The school is near the ocean"],0,"A sea is huge and packed, so the image shows a very crowded hall."],
+["read","When the power went out, the whole street went dark except one window glowing with candlelight. Neighbors began to drift toward it.","What idea is the passage getting at?",["People gather around comfort in hard moments","Candles are better than electricity","Neighbors rarely talk","Dark streets are dangerous"],0,"The light pulls people together, so the passage is about community in difficulty."]
+];
+var LABEL={word:"Word in context",fix:"Fix the sentence",read:"Close reading"};
+var N=12,app=document.getElementById("app"),S;
+
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function mk(s){return s.replace(/\*(.+?)\*/g,"<mark>$1</mark>")}
+function best(v){try{if(v!==undefined)localStorage.setItem("redpen-best",String(v));return parseInt(localStorage.getItem("redpen-best"),10)||0}catch(e){return 0}}
+
+function start(){
+  var pick=[];["word","fix","read"].forEach(function(t){pick=pick.concat(shuffle(Q.filter(function(q){return q[0]===t})).slice(0,4))});
+  S={qs:shuffle(pick),i:0,score:0,streak:0,lives:3,res:[],stats:{word:[0,0],fix:[0,0],read:[0,0]},missed:[],done:false};
+  question();
+}
+function home(){
+  var b=best();
+  app.innerHTML='<h1>Red <span>Pen</span></h1><p class="lede">You’re the editor. Spot what a word means, fix what’s broken, and read between the lines. Twelve questions, three pens. A wrong answer costs a pen.</p>'+
+  '<div class="card"><ul class="modes"><li><b>Word in context</b><span>Use the sentence around a word to figure out what it means.</span></li><li><b>Fix the sentence</b><span>Pick the version a sharp editor would sign off on.</span></li><li><b>Close reading</b><span>Short passages. Find what the writer is really saying.</span></li></ul><button class="go" id="start">Start editing</button>'+(b?'<p style="margin:14px 0 0;color:var(--soft)">Your best score: <b>'+b+'</b></p>':'')+'</div>'+
+  '<div class="corner"><span>Keys 1–4 pick an answer.</span></div>';
+  document.getElementById("start").onclick=start;
+}
+function topbar(){
+  var pens="";for(var k=0;k<3;k++)pens+='<span class="pen'+(k>=S.lives?" lost":"")+'"></span>';
+  var dots="";for(var d=0;d<N;d++)dots+='<i class="'+(S.res[d]===1?"ok":S.res[d]===0?"no":d===S.i?"now":"")+'"></i>';
+  return '<div class="top"><span>Score '+S.score+(S.streak>1?' · streak ×'+S.streak:'')+'</span><span class="pens" aria-label="'+S.lives+' pens left">'+pens+'</span></div><div class="dots" aria-hidden="true">'+dots+'</div>';
+}
+function question(){
+  var q=S.qs[S.i],opts=shuffle(q[3].map(function(t,k){return{t:t,c:k===q[4]}}));
+  var h=topbar()+'<div class="card"><span class="tag">'+LABEL[q[0]]+'</span><p class="text'+(q[0]==="fix"?" bad":"")+'">'+mk(q[1])+'</p><div class="q">'+q[2]+'</div><div class="opts">';
+  opts.forEach(function(o,k){h+='<button class="opt" data-k="'+k+'"><kbd>'+(k+1)+'</kbd><span>'+o.t+'</span></button>'});
+  h+='</div><div id="fb" aria-live="polite"></div></div>';
+  app.innerHTML=h;
+  var btns=app.querySelectorAll(".opt");
+  btns.forEach(function(b){b.onclick=function(){answer(+b.dataset.k,opts,q,btns)}});
+  S.cur={opts:opts,q:q,btns:btns,locked:false};
+}
+function answer(k,opts,q,btns){
+  if(S.cur.locked)return;S.cur.locked=true;
+  var ok=opts[k].c,st=S.stats[q[0]];st[1]++;
+  btns.forEach(function(b,i){b.disabled=true;if(opts[i].c)b.classList.add("right");else if(i===k)b.classList.add("wrong")});
+  var msg;
+  if(ok){var pts=100+25*Math.min(S.streak,4);S.score+=pts;S.streak++;st[0]++;S.res[S.i]=1;msg='<b>Nice catch. +'+pts+'</b>'}
+  else{S.lives--;S.streak=0;S.res[S.i]=0;S.missed.push(q);msg='<b>Not quite. You lost a pen.</b>'}
+  var over=S.lives<=0||S.i===N-1;
+  document.getElementById("fb").innerHTML='<div class="fb'+(ok?"":" no")+'">'+msg+q[5]+'</div><div class="row"><button class="go" id="next">'+(over?"See results":"Next question")+'</button></div>';
+  var nx=document.getElementById("next");nx.focus();
+  nx.onclick=function(){if(over)finish();else{S.i++;question()}};
+}
+function rank(s){return s<500?"Proofreader":s<1000?"Copy editor":s<1600?"Section editor":"Editor in chief"}
+function finish(){
+  var prev=best(),isBest=S.score>prev;if(isBest)best(S.score);
+  var answered=S.res.length,right=S.res.filter(function(x){return x===1}).length;
+  var h='<div class="card"><span class="tag">'+(S.lives<=0?"Out of pens":"Round complete")+'</span><div class="big">'+S.score+'</div><h2>'+rank(S.score)+'</h2><p>'+right+' of '+answered+' correct'+(isBest&&prev?'. New personal best!':'.')+'</p><ul class="tally">';
+  ["word","fix","read"].forEach(function(t){h+='<li><span>'+LABEL[t]+'</span><b>'+S.stats[t][0]+' / '+S.stats[t][1]+'</b></li>'});
+  h+='</ul><div class="row"><button class="go" id="again">Play again</button><button class="ghost" id="home">Home</button></div>';
+  if(S.missed.length){h+='<div class="miss"><h2 style="font-size:22px">Review what you missed</h2>';
+    S.missed.forEach(function(q){h+='<div class="miss"><div class="text">'+mk(q[1])+'</div><p><b>Answer:</b> '+q[3][q[4]]+'<br><span style="color:var(--soft)">'+q[5]+'</span></p></div>'});h+='</div>'}
+  h+='</div>';
+  app.innerHTML=h;
+  document.getElementById("again").onclick=start;document.getElementById("home").onclick=home;
+  window.scrollTo(0,0);
+}
+document.addEventListener("keydown",function(e){
+  if(!S||!S.cur||S.cur.locked||!document.querySelector(".opts"))return;
+  var n=parseInt(e.key,10);if(n>=1&&n<=S.cur.btns.length)S.cur.btns[n-1].click();
+});
+home();
+</script>
+</body>
+</html>
